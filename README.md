@@ -2,7 +2,9 @@
 
 3D 美甲模拟游戏。玩家是美甲师，听客人说心事，修形、上色、彩绘、镶饰、照灯，最后看成片和客人的反应。
 
-**怎么玩：双击 `蔻丹-双击开始.html`**（单文件，断网也能玩，建议 Chrome 或 Edge）。
+**在线玩：https://liyucheng1997.github.io/507_lab-nail-salon/**
+
+**离线玩：双击 `蔻丹-双击开始.html`**（单文件，断网也能玩，建议 Chrome 或 Edge）。
 
 ## 操作
 
@@ -21,6 +23,7 @@
 
 ## 开发
 
+- 推送到 `main` 会自动构建并更新在线版（`.github/workflows/pages.yml`）。
 - `npm install` 后 `npm run dev`（端口 5507）；`npm run build` 重新生成双击版。
 - `src/scene` 手、甲片、灯光与后期；`src/art` 彩绘引擎；`src/game` 客人、评审、界面、声音。
 - 加客人：改 `src/game/clients.js`；加图案：在 `src/art/paint.js` 的 `MOTIFS` / `PATTERNS` 里加一项。
