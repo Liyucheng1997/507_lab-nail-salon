@@ -1,0 +1,59 @@
+// 立体饰品：切面钻、珍珠、金饰、雕花、链条。单位毫米，底面贴 y=0，+z 朝甲尖
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { tone } from '../art/colors.js';
+const TAU = Math.PI * 2;
+const outl = { round: a => [Math.cos(a), Math.sin(a)], marquise: a => { const c = Math.cos(a), s = Math.sin(a); return [c * .5 * Math.pow(Math.abs(c), .35), s * 1.15]; }, drop: a => { const s = Math.sin(a), c = Math.cos(a); return [c * .72 * (1 - .42 * Math.max(0, s) ** 1.5), s > 0 ? s * 1.35 : s * .78]; }, baguette: a => { const q = 1 / Math.pow(Math.abs(Math.cos(a)) ** 9 + Math.abs(Math.sin(a)) ** 9, 1 / 9); return [Math.cos(a) * q * .46, Math.sin(a) * q * 1.05]; }, square: a => { const q = 1 / Math.pow(Math.abs(Math.cos(a)) ** 9 + Math.abs(Math.sin(a)) ** 9, 1 / 9); return [Math.cos(a) * q * .8, Math.sin(a) * q * .8]; } };
+function gem(kind, n = 12, h = .62) {   // 每两圈错半格 -> 三角切面
+  const f = outl[kind], rs = [[0, .56, h], [.5, .80, h * .72], [0, 1, h * .30], [.5, 1, h * .16], [.5, .9, 0]], P = [], pt = (k, i) => { const [o, r, y] = rs[k]; const [x, z] = f((i + o) / n * TAU); return [x * r, y, z * r]; };
+  const tri = (a, b, c) => P.push(...a, ...b, ...c);
+  for (let i = 0; i < n; i++) { tri([0, h, 0], pt(0, i + 1), pt(0, i)); for (let k = 0; k < rs.length - 1; k++) { const s = rs[k + 1][0] - rs[k][0]; if (s > 0) { tri(pt(k, i), pt(k, i + 1), pt(k + 1, i)); tri(pt(k, i + 1), pt(k + 1, i + 1), pt(k + 1, i)); } else if (s < 0) { tri(pt(k, i), pt(k + 1, i + 1), pt(k + 1, i)); tri(pt(k, i), pt(k, i + 1), pt(k + 1, i + 1)); } else { tri(pt(k, i), pt(k, i + 1), pt(k + 1, i + 1)); tri(pt(k, i), pt(k + 1, i + 1), pt(k + 1, i)); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); return g;
+}
+const strip = g => { g = g.index ? g.toNonIndexed() : g; g.deleteAttribute('uv'); return g; };
+const extr = (shape, d = .3, b = .13, s = 1) => { const g = new THREE.ExtrudeGeometry(shape, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 5, curveSegments: 28 }); g.rotateX(-Math.PI / 2); g.scale(-s, s, -s); g.rotateY(Math.PI); g.scale(1, 1, 1); g.computeVertexNormals(); return g; };
+const S = f => { const s = new THREE.Shape(); f(s); return s; };
+const starShape = S(s => { for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .46 : 1; s[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } });
+const moonShape = S(s => { s.absarc(0, 0, 1, .65, TAU - .65, false); s.absarc(.42, 0, .74, TAU - .98, .98, true); });
+const heartShape = S(s => { s.moveTo(0, -.9); s.bezierCurveTo(-.3, -.5, -1, -.1, -.92, .42); s.bezierCurveTo(-.84, .9, -.22, .92, 0, .46); s.bezierCurveTo(.22, .92, .84, .9, .92, .42); s.bezierCurveTo(1, -.1, .3, -.5, 0, -.9); });
+function wingGeo() { const up = S(s => { s.moveTo(.05, .05); s.bezierCurveTo(.2, .5, .62, .98, .98, .86); s.bezierCurveTo(1.12, .62, .9, .16, .06, -.02); }), lo = S(s => { s.moveTo(.05, -.02); s.bezierCurveTo(.5, .02, .86, -.18, .74, -.56); s.bezierCurveTo(.6, -.8, .3, -.6, .04, -.08); }); const g = [];
+  for (const sd of [1, -1]) for (const w of [up, lo]) { const e = new THREE.ExtrudeGeometry(w, { depth: .05, bevelEnabled: true, bevelThickness: .035, bevelSize: .03, bevelSegments: 3, curveSegments: 20 }); e.rotateX(-Math.PI / 2); e.scale(1, 1, -1); const ix = e.toNonIndexed(), p = ix.attributes.position; if (true) for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); } ix.rotateZ(.42); if (sd < 0) { ix.scale(-1, 1, 1); for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); p.setXYZ(i + 1, ...a); } } ix.translate(0, .16, 0); ix.computeVertexNormals(); g.push(strip(ix)); }
+  const b = new THREE.CapsuleGeometry(.075, .6, 6, 12); b.rotateX(Math.PI / 2); b.translate(0, .16, .02); g.push(strip(b)); return mergeGeometries(g); }
+function bowGeo() { const g = []; for (const s of [1, -1]) { const N = 22, K = 8, pos = [], ix = []; for (let i = 0; i <= N; i++) { const t = i / N * TAU, r = Math.sin(t / 2), cx = s * r * 1.05, cy = .28 + Math.sin(t) * .34 * r, w = .14 + .36 * r; for (let k = 0; k <= K; k++) { const q = k / K * 2 - 1; pos.push(cx, cy + Math.cos(q * 5) * .03 * r, q * w); } } for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const a = i * (K + 1) + k, b = a + 1, c = a + K + 1, d = c + 1; ix.push(a, b, c, b, d, c); } const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); e.setIndex(ix); e.computeVertexNormals(); g.push(strip(e));
+    const tl = new THREE.BoxGeometry(.3, .05, .95, 4, 1, 8), p = tl.attributes.position; for (let i = 0; i < p.count; i++) { const z = p.getZ(i) + .475; p.setXYZ(i, p.getX(i) * (.6 + z * .75) + s * z * .5 + s * .05, p.getY(i) + .12 + .05 * Math.sin(z * 6), -z - (p.getX(i) * s) * .35 * z); } tl.computeVertexNormals(); g.push(strip(tl)); }
+  const k = new THREE.SphereGeometry(.2, 18, 14); k.scale(1, .95, 1.05); k.translate(0, .3, 0); g.push(strip(k)); return mergeGeometries(g); }
+function petalGeo(l, w, cup, ruffle = .04) { const N = 12, K = 10, pos = [], ix = []; for (let i = 0; i <= N; i++) { const t = i / N, ww = w * Math.pow(Math.sin(Math.min(1, t * .86 + .10) * Math.PI), .62); for (let k = 0; k <= K; k++) { const q = k / K * 2 - 1, notch = 1 - .07 * Math.exp(-q * q * 30) * t; pos.push(q * ww, .08 + cup * t * t * .9 + q * q * ww * .55 * (1 - t * .35) + Math.sin(q * 7) * ruffle * t, t * l * notch * (1 - q * q * .08)); } } for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const a = i * (K + 1) + k, b = a + 1, c = a + K + 1, d = c + 1; ix.push(a, c, b, b, c, d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(ix); g.computeVertexNormals(); return g; }
+function flowerGeo() { const g = []; [[5, 1, .22, 0], [5, .68, .42, .62]].forEach(([n, l, c, o]) => { for (let i = 0; i < n; i++) { const p = petalGeo(l, .46 * l, c); p.rotateY(o + i / n * TAU); g.push(strip(p)); } }); return mergeGeometries(g); }
+
+const GEO = {}; const geo = (k, f) => GEO[k] ??= f();
+export const MAT = {
+  gem: c => new THREE.MeshPhysicalMaterial({ color: c, metalness: .82, roughness: .035, flatShading: true, envMapIntensity: 2.1, iridescence: .55, iridescenceIOR: 1.9, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520, emissive: c, emissiveIntensity: .05 }),
+  gold: c => new THREE.MeshPhysicalMaterial({ color: c, metalness: 1, roughness: .2, envMapIntensity: 2.3, emissive: c, emissiveIntensity: .13, side: THREE.DoubleSide }),
+  pearl: c => new THREE.MeshPhysicalMaterial({ color: c, metalness: .12, roughness: .2, clearcoat: 1, clearcoatRoughness: .06, iridescence: .85, iridescenceIOR: 1.55, iridescenceThicknessMinimum: 250, iridescenceThicknessMaximum: 480, envMapIntensity: 1.2, sheen: .5, sheenColor: 0xffe4ea }),
+  petal: c => new THREE.MeshPhysicalMaterial({ color: c, roughness: .38, clearcoat: .5, clearcoatRoughness: .25, side: THREE.DoubleSide, sheen: .5, sheenColor: 0xffffff, sheenRoughness: .4, emissive: c, emissiveIntensity: .10 }),
+};
+const cache = {}; const mat = (t, c) => cache[t + c] ??= MAT[t](c);
+export const DECOR = {
+  round:    { name: '圆钻', def: '#ffffff', cat: '钻', s: .85, make: c => [[geo('round', () => gem('round')), mat('gem', c)]] },
+  drop:     { name: '水滴钻', def: '#ffffff', cat: '钻', s: 1.3, make: c => [[geo('drop', () => gem('drop', 14)), mat('gem', c)]] },
+  marquise: { name: '马眼钻', def: '#ffffff', cat: '钻', s: 1.3, make: c => [[geo('marquise', () => gem('marquise', 12)), mat('gem', c)]] },
+  baguette: { name: '长方钻', def: '#ffffff', cat: '钻', s: 1.2, make: c => [[geo('baguette', () => gem('baguette', 16, .5)), mat('gem', c)]] },
+  pearl:    { name: '珍珠', def: '#fbf3ea', cat: '珠', s: .95, make: c => [[geo('pearl', () => { const g = new THREE.SphereGeometry(1, 32, 24); g.scale(1, .82, 1); g.translate(0, .5, 0); return g; }), mat('pearl', c)]] },
+  bead:     { name: '金珠', def: '#f2cd86', cat: '珠', s: .45, make: c => [[geo('bead', () => { const g = new THREE.SphereGeometry(1, 20, 16); g.scale(1, .85, 1); g.translate(0, .45, 0); return g; }), mat('gold', c)]] },
+  star:     { name: '金星', def: '#f2cd86', cat: '金饰', s: 1.05, make: c => [[geo('star', () => extr(starShape, .18, .1)), mat('gold', c)]] },
+  moon:     { name: '金月', def: '#f2cd86', cat: '金饰', s: 1.5, make: c => [[geo('moon', () => extr(moonShape, .16, .09)), mat('gold', c)]] },
+  heart:    { name: '金心', def: '#f2cd86', cat: '金饰', s: 1.15, make: c => [[geo('heart', () => extr(heartShape, .22, .16)), mat('gold', c)]] },
+  ring:     { name: '金环', def: '#f2cd86', cat: '金饰', s: 1.5, make: c => [[geo('ring', () => { const g = new THREE.TorusGeometry(1, .13, 14, 48); g.rotateX(Math.PI / 2); g.translate(0, .12, 0); return g; }), mat('gold', c)]] },
+  bow:      { name: '蝴蝶结', def: '#f6e9e4', cat: '雕花', s: 2.3, tint: true, make: c => [[geo('bow', bowGeo), mat('petal', c)]] },
+  flower:   { name: '立体雕花', def: '#f7e3e3', cat: '雕花', s: 2.8, tint: true, make: c => [[geo('flower', flowerGeo), mat('petal', c)], [geo('fcore', () => mergeGeometries(Array.from({ length: 7 }, (_, i) => { const g = new THREE.SphereGeometry(i ? .085 : .12, 12, 10), a = i / 6 * TAU; g.translate(i ? Math.cos(a) * .17 : 0, i ? .3 : .34, i ? Math.sin(a) * .17 : 0); return g; }))), mat('gold', '#f2cd86')]] },
+  butterfly:{ name: '立体蝶', def: '#e9d6f0', cat: '雕花', s: 3.0, tint: true, make: c => [[geo('bfly', wingGeo), new THREE.MeshPhysicalMaterial({ color: c, roughness: .18, metalness: .25, iridescence: 1, iridescenceIOR: 1.7, iridescenceThicknessMinimum: 200, iridescenceThicknessMaximum: 600, clearcoat: 1, side: THREE.DoubleSide, envMapIntensity: 1.4 })]] },
+};
+export function makeDecor(k, c, s = 1) { const D = DECOR[k], g = new THREE.Group(); for (const [ge, m] of D.make(c || D.def)) { const h = new THREE.Mesh(ge, m); h.castShadow = true; h.receiveShadow = D.cat === '雕花'; g.add(h); } g.scale.setScalar(D.s * s); g.userData = { k, c, s }; return g; }
+const q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+export function placeDecor(nail, op) {   // op {k, c, s, x,y(uv) 或 px, r}
+  if (op.k === 'chain') { const g = new THREE.Group(), pts = op.pts || op.uv.map(([u, v]) => nail.px(u, v)); chainOn(nail, g, pts, op.c || '#f2cd86', op.s || 1); g.userData.op = op; nail.decor.add(g); return g; }
+  const [px, py] = op.px || nail.px(op.x, op.y);
+  const g = makeDecor(op.k, op.c, op.s); const { p, n } = nail.point(px, py); g.position.copy(p).addScaledVector(n, -.08); g.quaternion.setFromUnitVectors(up, n).multiply(q.setFromAxisAngle(up, op.r || 0)); g.userData.op = op; nail.decor.add(g); return g;
+}
+function chainOn(nail, g, pts, c, s) { const k = nail.pxPerMM, st = .92 * s * k; let acc = 0, prev = pts[0], i = 0; const link = geo('link', () => { const t = new THREE.TorusGeometry(.42, .12, 8, 20); t.scale(1, 1.45, 1); t.rotateX(Math.PI / 2); return t; }); const put = (x, y, dx, dy) => { if (!nail.inside(x, y)) return; const { p, n } = nail.point(x, y), m = new THREE.Mesh(link, mat('gold', c)); m.castShadow = true; m.scale.setScalar(s); m.position.copy(p).addScaledVector(n, .14); const z = new THREE.Vector3(dx, 0, dy).normalize(), xA = new THREE.Vector3().crossVectors(n, z).normalize(); z.crossVectors(xA, n); m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xA, n, z)); m.rotateZ(i++ % 2 ? .7 : -.25); g.add(m); };
+  for (const b of pts.slice(1)) { let l = Math.hypot(b[0] - prev[0], b[1] - prev[1]); if (l < .01) continue; const dx = (b[0] - prev[0]) / l, dy = (b[1] - prev[1]) / l; let d = st - acc; while (d <= l) { put(prev[0] + dx * d, prev[1] + dy * d, dx, dy); d += st; } acc = l - (d - st); prev = b; } }

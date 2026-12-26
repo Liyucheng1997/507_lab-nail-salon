@@ -1,0 +1,5 @@
+* text=auto
+*.bin binary
+*.glb binary
+蔻丹-双击开始.html -diff linguist-generated
+src/fonts.css -diff linguist-generated
